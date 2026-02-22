@@ -1,17 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Crossy Road — Three.js Clone</title>
-    <meta name="description" content="A fun Crossy Road clone built with Three.js. Hop your way across roads and rivers!">
+    <meta name="description"
+        content="A fun Crossy Road clone built with Three.js. Hop your way across roads and rivers!">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <div id="game-container">
         <canvas id="game-canvas"></canvas>
+
+        <!-- Near-miss flash overlay -->
+        <div id="near-miss-flash"></div>
 
         <!-- HUD -->
         <div id="hud">
@@ -44,4 +50,5 @@
     <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
     <script src="game.js"></script>
 </body>
+
 </html>

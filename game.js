@@ -73,6 +73,163 @@ let particles = [];
 let idleTimer = 0;
 const IDLE_TIMEOUT = 7000; // ms before eagle warning
 
+// ---- SCREEN SHAKE ----
+let shakeIntensity = 0;
+let shakeDuration = 0;
+let shakeStart = 0;
+
+// ---- NEAR-MISS ----
+let nearMissFlash = 0; // timer for white flash
+const NEAR_MISS_THRESHOLD = 0.6; // distance to trigger near-miss
+
+// ============================================================
+//  SOUND SYSTEM (Web Audio API — no files needed)
+// ============================================================
+
+let audioCtx = null;
+let masterGain = null;
+
+function initAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.4;
+    masterGain.connect(audioCtx.destination);
+}
+
+function playHopSound() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.06);
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.1);
+}
+
+function playSplatSound() {
+    if (!audioCtx) return;
+    // Noise burst for splat
+    const bufferSize = audioCtx.sampleRate * 0.15;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 800;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    source.start();
+}
+
+function playSplashSound() {
+    if (!audioCtx) return;
+    // Filtered noise for water splash
+    const bufferSize = audioCtx.sampleRate * 0.3;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize) * 0.8;
+    }
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1200;
+    filter.Q.value = 2;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    source.start();
+    // Add a sub-tone
+    const osc = audioCtx.createOscillator();
+    const oscGain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.2);
+    oscGain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    oscGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+    osc.connect(oscGain);
+    oscGain.connect(masterGain);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.25);
+}
+
+function playScoreSound() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    const baseNote = 600 + Math.min(score, 50) * 5; // pitch rises with score
+    osc.frequency.setValueAtTime(baseNote, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(baseNote * 1.2, audioCtx.currentTime + 0.05);
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.08);
+}
+
+function playGameOverSound() {
+    if (!audioCtx) return;
+    // Descending tone
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.5);
+    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 0.2);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1500;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.6);
+}
+
+function playNearMissSound() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1500, audioCtx.currentTime + 0.05);
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.1);
+}
+
+// ---- SHAKE HELPERS ----
+function triggerShake(intensity, duration) {
+    shakeIntensity = intensity;
+    shakeDuration = duration;
+    shakeStart = performance.now();
+}
+
 // ---- DOM REFS ----
 const canvas = document.getElementById('game-canvas');
 const scoreEl = document.getElementById('score');
@@ -82,6 +239,7 @@ const finalScoreEl = document.getElementById('final-score-value');
 const highScoreEl = document.getElementById('high-score-value');
 const startBtn = document.getElementById('start-btn');
 const restartBtn = document.getElementById('restart-btn');
+const nearMissFlashEl = document.getElementById('near-miss-flash');
 
 // ============================================================
 //  INITIALIZATION
@@ -658,6 +816,9 @@ function processInput(now) {
     playerGridX = targetX;
     playerGridZ = targetZ;
 
+    // Play hop sound
+    playHopSound();
+
     // Reset idle timer
     idleTimer = now;
 
@@ -711,6 +872,7 @@ function updatePlayerHop(now) {
             scoreEl.textContent = score;
             scoreEl.classList.add('bump');
             setTimeout(() => scoreEl.classList.remove('bump'), 150);
+            playScoreSound();
         }
         if (playerGridZ < maxRow) maxRow = playerGridZ;
 
@@ -807,14 +969,23 @@ function checkCollisions() {
 
     const px = playerGroup.position.x;
 
-    // Check car collision
+    // Check car collision + near-miss detection
     if (currentRow.type === 'road') {
         for (const v of currentRow.vehicles) {
-            const vx = v.mesh.position.x + currentRow.group.position.x; // world X
+            const dist = Math.abs(px - v.mesh.position.x);
             const halfW = v.width * 0.5;
-            if (Math.abs(px - v.mesh.position.x) < halfW + 0.2) {
+            if (dist < halfW + 0.2) {
                 die('car');
                 return;
+            }
+            // Near-miss detection
+            if (dist < halfW + NEAR_MISS_THRESHOLD && dist >= halfW + 0.2) {
+                if (nearMissFlash <= 0) {
+                    nearMissFlash = 0.15; // 150ms flash
+                    playNearMissSound();
+                    nearMissFlashEl.classList.add('active');
+                    setTimeout(() => nearMissFlashEl.classList.remove('active'), 120);
+                }
             }
         }
     }
@@ -873,6 +1044,15 @@ function die(cause) {
     if (deathAnimating || gameState !== 'playing') return;
     deathAnimating = true;
 
+    // Sound + screen shake
+    if (cause === 'car') {
+        playSplatSound();
+        triggerShake(0.25, 300);
+    } else if (cause === 'water') {
+        playSplashSound();
+        triggerShake(0.15, 200);
+    }
+
     // Death animation
     const duration = 400;
     const startTime = performance.now();
@@ -906,6 +1086,7 @@ function die(cause) {
 
 function gameOver() {
     gameState = 'gameover';
+    playGameOverSound();
 
     // Update high score
     if (score > highScore) {
@@ -1013,6 +1194,7 @@ function updateCamera(delta) {
 // ============================================================
 
 function startGame() {
+    initAudio(); // Web Audio requires user gesture to init
     titleScreen.classList.add('hidden');
     gameState = 'playing';
     scoreEl.textContent = '0';
@@ -1113,6 +1295,25 @@ function gameLoop() {
     }
 
     updateParticles(delta);
+
+    // Near-miss flash decay
+    if (nearMissFlash > 0) {
+        nearMissFlash -= delta;
+    }
+
+    // Screen shake
+    if (shakeDuration > 0) {
+        const elapsed = now - shakeStart;
+        if (elapsed < shakeDuration) {
+            const remaining = 1 - elapsed / shakeDuration;
+            const shakeX = (Math.random() - 0.5) * shakeIntensity * remaining;
+            const shakeY = (Math.random() - 0.5) * shakeIntensity * remaining;
+            camera.position.x += shakeX;
+            camera.position.y += shakeY;
+        } else {
+            shakeDuration = 0;
+        }
+    }
 
     renderer.render(scene, camera);
 }
