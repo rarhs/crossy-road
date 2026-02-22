@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Crossy Road — Three.js Clone</title>
+    <meta name="description" content="A fun Crossy Road clone built with Three.js. Hop your way across roads and rivers!">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- HUD -->
+        <div id="hud">
+            <div id="score">0</div>
+        </div>
+
+        <!-- Title Screen -->
+        <div id="title-screen" class="overlay">
+            <div class="overlay-content">
+                <h1>🐔 CROSSY ROAD</h1>
+                <p class="subtitle">Hop across roads & rivers!</p>
+                <button id="start-btn" class="btn-primary">TAP TO PLAY</button>
+                <div class="controls-hint">
+                    <span>⬆️⬇️⬅️➡️ or WASD to move</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="overlay hidden">
+            <div class="overlay-content">
+                <h1>GAME OVER</h1>
+                <p class="final-score">Score: <span id="final-score-value">0</span></p>
+                <p class="high-score">Best: <span id="high-score-value">0</span></p>
+                <button id="restart-btn" class="btn-primary">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
